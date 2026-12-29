@@ -154,6 +154,19 @@ The clock defaults to Sydney time (`AEST-10AEDT,M10.1.0/2,M4.1.0/3`), public NTP
 }
 ```
 
+Common `timezone` examples:
+
+| Region | Example locality | `timezone` value |
+| --- | --- | --- |
+| Europe | Stockholm | `CET-1CEST,M3.5.0,M10.5.0/3` |
+| North America | New York | `EST5EDT,M3.2.0,M11.1.0` |
+| South America | São Paulo | `BRT3` |
+| Africa | Johannesburg | `SAST-2` |
+| Asia | Tokyo | `JST-9` |
+| Oceania | Sydney | `AEST-10AEDT,M10.1.0/2,M4.1.0/3` |
+
+These examples use current time-zone rules; daylight-saving rules may need updating if local laws change.
+
 All keys are optional and independent. `timezone` is a [POSIX TZ string](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html): the example is Swedish time, CET (UTC+1) with CEST daylight saving from the last Sunday in March to the last Sunday in October. A fixed offset needs no rules, for example `"UTC0"` or `"CET-1"`. `ntp` is a hostname or IP address of your preferred NTP server, used before the built-in fallbacks — a router or NAS that serves NTP works too. `dateformat` is `dmy` (`dd/mm/yyyy`, the default), `mdy` (`mm/dd/yyyy`) or `iso` (`yyyy-mm-dd`). Invalid entries stop the build. Changing the file requires a new upload; settings apply when the clock next connects and synchronizes, and the serial log prints `Time local` followed by the configured local time and date.
 
 For host tests run `python3 tools/test-wifi.py`, `tools/test-deploy.sh` and `pio test -e native`. To check the periodic sync, monitor at 115200 baud and look for a second time synchronization message about ten minutes after the first.
