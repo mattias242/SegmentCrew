@@ -213,13 +213,18 @@ void paint(Face face,bool dots,int t) {
 
 #ifdef CYD_SIM
 void simTick() {
-    // Repeating 23:59 -> 00:00 rehearsal with a fresh plan every cycle.
+#ifdef CYD_SIM_SURPLUS
+    constexpr int fromH=0,fromM=0,toH=0,toM=1;
+#else
+    constexpr int fromH=23,fromM=59,toH=0,toM=0;
+#endif
+    // Repeating simulated minute change with a fresh plan every cycle.
     static uint32_t began=0, last=0;
     static bool planned=false;
     if(!buffered) return;
     uint32_t now=millis();
     if(!planned) {
-        plan.make(scene::format(23,59),scene::format(0,0),esp_random());
+        plan.make(scene::format(fromH,fromM),scene::format(toH,toM),esp_random());
         planned=true;
         began=now;
         last=0;
@@ -230,13 +235,21 @@ void simTick() {
     int t=int(now-began)-crew::lead;
     if(t>=plan.finish+2000) { planned=false; return; }
     tm fake{};
-    fake.tm_year=126;
-    fake.tm_mon=11;
-    fake.tm_mday=31;
-    fake.tm_hour=23;
-    fake.tm_min=59;
-    fake.tm_sec=59;
-    if(t>=crew::boundary) { fake.tm_year=127; fake.tm_mon=0; fake.tm_mday=1; fake.tm_hour=0; fake.tm_min=0; }
+    fake.tm_year=127;
+    fake.tm_mon=0;
+    fake.tm_mday=1;
+    if(t<crew::boundary) {
+#ifndef CYD_SIM_SURPLUS
+        fake.tm_year=126;
+        fake.tm_mon=11;
+        fake.tm_mday=31;
+#endif
+        fake.tm_hour=fromH;
+        fake.tm_min=fromM;
+    } else {
+        fake.tm_hour=toH;
+        fake.tm_min=toM;
+    }
     fake.tm_sec=int(now/1000)%60;
     static int lastSec=-1;
     if(fake.tm_sec!=lastSec) {

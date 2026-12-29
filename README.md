@@ -61,10 +61,13 @@ Use `pio run -t upload --upload-port "$PORT"` after completing USB identificatio
 
 ## Simulation
 
-The `sim_ili9341` environment builds a rehearsal clock that plays the **23:59 → 00:00** transition in an endless loop, with a freshly seeded plan every cycle. Eleven workers, ladder passes and the shared surplus cart (when a cycle produces surplus) can be watched without waiting for real midnight. The header flips between 23:59 31/12/2026 and 00:00 01/01/2027, and the serial log prints `Segment Crew SIM workers=...` for each new plan. Real time and Wi-Fi are not needed for the animation itself.
+Two rehearsal environments loop a fixed transition with a freshly seeded plan every cycle, so the busiest choreography can be watched on demand. The serial log prints `Segment Crew SIM workers=...` for each new plan, and real time is not needed for the animation itself.
+
+- **`sim_ili9341`** — **23:59 → 00:00**, the largest crew: eleven workers with ladder passes (no surplus). The header flips between 23:59 31/12/2026 and 00:00 01/01/2027.
+- **`sim_surplus_ili9341`** — **00:00 → 00:01**, the largest surplus: changing 0 to 1 removes four segments with no additions, so four workers hand their bars to the shared cart driver, who collects all four stops and rolls the load out.
 
 ```sh
-pio run -e sim_ili9341 -t upload --upload-port "$PORT"
+pio run -e sim_surplus_ili9341 -t upload --upload-port "$PORT"
 pio device monitor --port "$PORT" --baud 115200
 ```
 
