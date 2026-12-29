@@ -133,7 +133,7 @@ void worker(const crew::Pose &p) {
     box(x-1,y-28,2,3,0xfff4);
     box(x-6+p.direction,y-25,12,2,orange);
     for(int s : {-1,1}) {
-        int hand=p.carrying?y-17:(y<p.ground?y-16+s*p.step*4:y-12+s*p.step);
+        int hand=(p.carrying&&!p.onCart)?y-17:(y<p.ground?y-16+s*p.step*4:y-12+s*p.step);
         int end=x+7*s;
         if(s*p.reach>0) {
             end+=p.reach;
@@ -142,6 +142,23 @@ void worker(const crew::Pose &p) {
         for(int k=0;k<3;++k)
             strip.drawLine(x+4*s,y-16+k-top,end,hand+k-top,blue);
         box(end-1,hand,3,3,white);
+    }
+}
+
+void cart(const crew::Pose &p) {
+    if(!p.cart) return;
+    int x=p.cartX,y=p.ground;
+    if(x<-40 || x>360 || y<top || y-24>=top+band) return;
+    box(x-13,y-9,26,2,steel);
+    box(x-13,y-11,2,2,steel);
+    box(x+11,y-11,2,2,steel);
+    int dir=p.direction<0?-1:1;
+    strip.drawLine(x-dir*13,y-8-top,x-dir*17,y-17-top,steel);
+    for(int cx : {x-8,x+8}) {
+        strip.drawCircle(cx,y-4-top,3,steel);
+        float a=x/3.0f;  // spokes turn as the cart rolls
+        int dx=int(2*cosf(a)),dy=int(2*sinf(a));
+        strip.drawLine(cx-dx,y-4-dy-top,cx+dx,y-4+dy-top,steel);
     }
 }
 
@@ -174,6 +191,11 @@ void paint(Face face,bool dots,int t) {
                 for(int k=0;k<4;++k) box(x+3-k,228+k,8,1,0x62e5);
         }
         for(int i=0;i<count;++i) ladder(plan.jobs[i],actors[i]);
+        if(plan.cartStops) {
+            auto dp=crew::driverPose(plan,t);
+            cart(dp);
+            worker(dp);
+        }
         for(int lane=2;lane>=0;--lane)
             for(int i=0;i<count;++i) if(plan.jobs[i].lane==lane) {
                 cargo(actors[i]);

@@ -24,6 +24,7 @@ struct Job {
     bool install;
     int base, arrival, passY;
     int leave, exitX;
+    int cartStop;
     int clearAt() const { return leave+distance(exitX-base)*msPerPixel; }
     int departureX(int t) const {
         if(t<=leave) return base;
@@ -56,6 +57,10 @@ struct Plan {
     Face before, after;
     Job jobs[28];
     int count, pairs, additions, passes, first, finish;
+    // One shared cart with a dedicated driver collects unpaired removals.
+    int cartStops, routeDir;
+    int route[28], stow[28], stopX[28], arrive[28], depart[28];
+    Job driver;
 
     void placeLadders() {
         passes=0;
@@ -169,6 +174,69 @@ struct Plan {
         }
     }
 
+    void planCart() {
+        cartStops=0;
+        for(int i=0;i<count;++i) if(!jobs[i].install && jobs[i].mate<0)
+            route[cartStops++]=i;
+        if(!cartStops) return;
+        int lo=jobs[route[0]].base, hi=lo;
+        for(int r=1;r<cartStops;++r) {
+            int b=jobs[route[r]].base;
+            if(b<lo) lo=b;
+            if(b>hi) hi=b;
+        }
+        // Start at the end nearest a screen edge and collect in one sweep.
+        routeDir=lo<320-hi?1:-1;
+        for(int r=1;r<cartStops;++r) {
+            int n=r;
+            while(n && (jobs[route[n-1]].base-jobs[route[n]].base)*routeDir>0) {
+                int tmp=route[n-1]; route[n-1]=route[n]; route[n]=tmp; --n;
+            }
+        }
+        for(int r=0;r<cartStops;++r) jobs[route[r]].cartStop=r;
+        driver=Job{};
+        driver.mate=-1;
+        driver.lane=2;
+        driver.edge=routeDir>0?-35:355;
+        driver.delay=first;
+        stopX[0]=jobs[route[0]].base-routeDir*22;
+        driver.arrival=driver.delay+400+msPerPixel*distance(driver.edge-stopX[0]);
+        arrive[0]=driver.arrival;
+        const int ready=11800;  // feet back on the ground at 11600, then grip
+        for(int r=0;r<cartStops;++r) {
+            stopX[r]=jobs[route[r]].base-routeDir*22;
+            if(r) arrive[r]=depart[r-1]+msPerPixel*distance(stopX[r]-stopX[r-1]);
+            stow[r]=arrive[r]>ready?arrive[r]:ready;
+            depart[r]=stow[r]+400;
+        }
+        driver.base=stopX[cartStops-1];
+        driver.exitX=driver.base<160?-35:355;
+        driver.leave=depart[cartStops-1]+300;
+        // Keep the staggered queues, but nobody leaves before their bar
+        // is stowed. Delays ripple forward without shrinking the gaps.
+        int order[28];
+        for(int i=0;i<count;++i) {
+            int n=i;
+            while(n && jobs[order[n-1]].leave>jobs[i].leave) {
+                order[n]=order[n-1]; --n;
+            }
+            order[n]=i;
+        }
+        int last[2]={-1000000,-1000000};
+        for(int n=0;n<count;++n) {
+            Job &j=jobs[order[n]];
+            int readyAt=j.cartStop>=0?stow[j.cartStop]+400:j.leave;
+            if(readyAt>j.leave) j.leave=readyAt;
+            int s=j.exitX>0?1:0;
+            if(last[s]+600>j.leave) j.leave=last[s]+600;
+            if(last[1-s]+300>j.leave) j.leave=last[1-s]+300;
+            last[s]=j.leave;
+        }
+        finish=firstExit;
+        for(int i=0;i<count;++i) if(jobs[i].clearAt()>finish) finish=jobs[i].clearAt();
+        if(driver.clearAt()>finish) finish=driver.clearAt();
+    }
+
     void make(Face from,Face to,uint32_t seed) {
         before=from;
         after=to;
@@ -180,7 +248,7 @@ struct Plan {
                 seed=1664525u*seed+1013904223u;
                 bool install=change.added&(1<<i);
                 additions+=install;
-                jobs[count]={7*d+i,-1,(seed>>31)?355:-35,0,count%3,install,0,0,0,0,0};
+                jobs[count]={7*d+i,-1,(seed>>31)?355:-35,0,count%3,install,0,0,0,0,0,-1};
                 ++count;
             }
         }
@@ -202,6 +270,7 @@ struct Plan {
         placeLadders();
         entrances(seed);
         departures();
+        planCart();
     }
 
     Face stationary(int t) const {
@@ -222,7 +291,42 @@ struct Pose {
     Point load;
     float angle;
     int reach;
+    int cartX;
+    bool cart, onCart;
 };
+
+inline Pose driverPose(const Plan &plan,int t) {
+    const Job &d=plan.driver;
+    const int ground=floorY-12, exitDir=d.exitX<0?-1:1;
+    int x=d.edge, dir=plan.routeDir;
+    bool moving=false;
+    if(t>d.delay) {
+        if(t<d.arrival) {
+            x=d.edge+(plan.stopX[0]-d.edge)*(t-d.delay)/(d.arrival-d.delay);
+            moving=true;
+        } else {
+            x=plan.stopX[plan.cartStops-1];
+            for(int r=0;r<plan.cartStops;++r) {
+                if(t<plan.depart[r]) { x=plan.stopX[r]; break; }
+                if(r+1<plan.cartStops && t<plan.arrive[r+1]) {
+                    x=plan.stopX[r]+(plan.stopX[r+1]-plan.stopX[r])*
+                        (t-plan.depart[r])/(plan.arrive[r+1]-plan.depart[r]);
+                    moving=true;
+                    break;
+                }
+            }
+            if(t>=d.leave) {
+                x=d.departureX(t);
+                dir=exitDir;
+                moving=t<d.clearAt();
+            }
+        }
+    }
+    // The cart leads in the travel direction and swings around for the exit.
+    int cartX=x+mix(plan.routeDir*14,exitDir*14,ramp(t,d.leave,d.leave+300));
+    int step=moving?((t/165)%2?1:-1):0;
+    return {x,ground,ground,ground,dir,step,false,{0,0},0,moving?dir*5:0,cartX,true,false};
+}
 
 inline Pose pose(const Plan &plan,int index,int t) {
     const Job &j=plan.jobs[index];
@@ -232,7 +336,8 @@ inline Pose pose(const Plan &plan,int index,int t) {
     const int side=j.edge<0?1:-1;
     const int climbStart=paired && !high && j.install ? 8000 : j.arrival+400;
     const int climbEnd=climbStart+1500;
-    const int descent=!j.install&&paired?(high?7700:4600):10500;
+    const bool surplus=j.cartStop>=0;
+    const int descent=surplus?10200:(!j.install&&paired?(high?7700:4600):10500);
     float height=ramp(t,climbStart,climbEnd)-ramp(t,descent,descent+1400);
     int x=j.walkX(t);
     int workY=pin.y;
@@ -272,12 +377,24 @@ inline Pose pose(const Plan &plan,int index,int t) {
     float lock=j.install?ramp(t,9300,boundary):1-ramp(t,j.pickup(),j.pickup()+600);
     Point load={mix(x+grip,pin.x,lock),mix(feet-18,pin.y,lock)};
     float angle=diagonal*(1-hand)*(1-lock)+lock*(j.upright()?-vertical:0);
+    bool onCart=false;
+    if(surplus) {
+        // Hand the bar to the driver's cart, then walk out empty-handed.
+        float stow=ramp(t,plan.stow[j.cartStop],plan.stow[j.cartStop]+400);
+        if(stow>0) {
+            Pose dp=driverPose(plan,t);
+            load={mix(load.x,dp.cartX,stow),mix(load.y,dp.ground-12-8*j.cartStop,stow)};
+            angle*=1-stow;
+            if(t<j.leave) direction=plan.routeDir;
+            onCart=stow>=1;
+        }
+    }
     int tip=(high && j.passY<pin.y?j.passY:pin.y)-13;
     float ladder=ramp(t,climbStart-400,climbStart)-ramp(t,descent+1400,descent+1900);
     bool moving=(t>j.delay && t<j.arrival) || (height>0 && height<1)
         || (paired && !high && t>(j.install?3900:6000) && t<8000)
         || (high && (j.install?(t>7450 && t<9000):(t>5900 && t<6600))) || (t>j.leave && t<j.clearAt());
     int step=moving?(((t-j.delay)/165)%2?1:-1):0;
-    return {x,feet,mix(ground,tip,ladder),ground,direction,step,carrying,load,angle,reach};
+    return {x,feet,mix(ground,tip,ladder),ground,direction,step,carrying,load,angle,reach,0,false,onCart};
 }
 }

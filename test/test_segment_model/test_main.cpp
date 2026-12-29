@@ -307,8 +307,58 @@ void headerFormat() {
     TEST_ASSERT_EQUAL_STRING("01/01/2025",line.date);
 }
 
+void sharedSurplusCart() {
+    // 08 -> 09 removes segment E with no additions: one pure surplus worker.
+    crew::Plan p;
+    p.make(format(8,8),format(8,9),3);
+    TEST_ASSERT_EQUAL(1,p.cartStops);
+    int w=p.route[0];
+    TEST_ASSERT_EQUAL(0,p.jobs[w].cartStop);
+    TEST_ASSERT_FALSE(crew::pose(p,w,p.stow[0]).onCart);
+    auto stowed=crew::pose(p,w,p.stow[0]+400);
+    TEST_ASSERT_TRUE(stowed.onCart);
+    // The bar stays accounted for, but now rides on the driver's cart.
+    TEST_ASSERT_TRUE(stowed.carrying);
+    auto dp=crew::driverPose(p,p.stow[0]+400);
+    TEST_ASSERT_EQUAL(dp.cartX,stowed.load.x);
+    TEST_ASSERT_EQUAL(dp.ground-12,stowed.load.y);
+    TEST_ASSERT_EQUAL_FLOAT(0,stowed.angle);
+    auto done=crew::pose(p,w,p.finish);
+    TEST_ASSERT_TRUE(done.load.x<0 || done.load.x>=320);
+    TEST_ASSERT_TRUE(crew::driverPose(p,p.finish).cartX<0 ||
+                     crew::driverPose(p,p.finish).cartX>=320);
+    // No surplus, no cart.
+    crew::Plan q;
+    q.make(format(14,22),format(14,23),7);
+    TEST_ASSERT_EQUAL(0,q.cartStops);
+    // Multi-stop routes are monotone and every surplus worker is collected.
+    int multi=0;
+    for(int m=0;m<1440 && !multi;++m) {
+        int n=(m+1)%1440;
+        crew::Plan r;
+        r.make(format(m/60,m%60),format(n/60,n%60),m*9943u);
+        if(r.cartStops<2) continue;
+        multi=1;
+        int collected=0;
+        for(int i=0;i<r.count;++i) {
+            const auto &j=r.jobs[i];
+            bool surplus=!j.install && j.mate<0;
+            TEST_ASSERT_EQUAL(surplus,j.cartStop>=0);
+            if(surplus) ++collected;
+        }
+        TEST_ASSERT_EQUAL(r.cartStops,collected);
+        for(int s=1;s<r.cartStops;++s) {
+            TEST_ASSERT_TRUE((r.stopX[s]-r.stopX[s-1])*r.routeDir>=0);
+            int travel=crew::distance(r.stopX[s]-r.stopX[s-1])*crew::msPerPixel;
+            TEST_ASSERT_TRUE(r.stow[s]>=r.stow[s-1]+400+travel-1);
+        }
+    }
+    TEST_ASSERT_TRUE(multi);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(sharedSurplusCart);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);
     RUN_TEST(staggeredExits);
