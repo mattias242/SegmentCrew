@@ -59,6 +59,17 @@ The clock computes the next local face from the next UTC minute, so daylight-sav
 
 Use `pio run -t upload --upload-port "$PORT"` after completing USB identification and backup below. Watch at least one change, checking both the small readout and the final large digits. For a transfer, watch a minute ending in 2 change to 3. For a removal only, watch 8 change to 9. The serial log reports workers, reuse, incoming, surplus and ladder pass counts, then rendered frames and elapsed milliseconds.
 
+## Simulation
+
+The `sim_ili9341` environment builds a rehearsal clock that plays the **23:59 → 00:00** transition in an endless loop, with a freshly seeded plan every cycle. Eleven workers, ladder passes and the shared surplus cart (when a cycle produces surplus) can be watched without waiting for real midnight. The header flips between 23:59 31/12/2026 and 00:00 01/01/2027, and the serial log prints `Segment Crew SIM workers=...` for each new plan. Real time and Wi-Fi are not needed for the animation itself.
+
+```sh
+pio run -e sim_ili9341 -t upload --upload-port "$PORT"
+pio device monitor --port "$PORT" --baud 115200
+```
+
+On macOS, use `upload_speed = 115200` as described above. Reflash `crew_ili9341` to return to the normal clock; NVS Wi-Fi profiles and `clock.local.json` settings are unaffected.
+
 ## Linux build
 
 From the project root with Python 3, venv support and g++ installed, create the environment once. 

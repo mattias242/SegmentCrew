@@ -211,6 +211,46 @@ void paint(Face face,bool dots,int t) {
     }
 }
 
+#ifdef CYD_SIM
+void simTick() {
+    // Repeating 23:59 -> 00:00 rehearsal with a fresh plan every cycle.
+    static uint32_t began=0, last=0;
+    static bool planned=false;
+    if(!buffered) return;
+    uint32_t now=millis();
+    if(!planned) {
+        plan.make(scene::format(23,59),scene::format(0,0),esp_random());
+        planned=true;
+        began=now;
+        last=0;
+        Serial.printf("Segment Crew SIM workers=%d reused=%d incoming=%d surplus=%d ladderPasses=%d cartStops=%d\n",
+                      plan.count,plan.pairs,plan.additions-plan.pairs,
+                      plan.count-plan.additions-plan.pairs,plan.passes,plan.cartStops);
+    }
+    int t=int(now-began)-crew::lead;
+    if(t>=plan.finish+2000) { planned=false; return; }
+    tm fake{};
+    fake.tm_year=126;
+    fake.tm_mon=11;
+    fake.tm_mday=31;
+    fake.tm_hour=23;
+    fake.tm_min=59;
+    fake.tm_sec=59;
+    if(t>=crew::boundary) { fake.tm_year=127; fake.tm_mon=0; fake.tm_mday=1; fake.tm_hour=0; fake.tm_min=0; }
+    fake.tm_sec=int(now/1000)%60;
+    static int lastSec=-1;
+    if(fake.tm_sec!=lastSec) {
+        lastSec=fake.tm_sec;
+        readout::Line line;
+        line.set(fake);
+        header(line);
+    }
+    if(now-last<55) return;
+    last=now;
+    paint(plan.stationary(t),(now/500)%2==0,t);
+}
+#endif
+
 Face faceAt(time_t epoch) {
     tm local{};
     localtime_r(&epoch,&local);
@@ -218,6 +258,10 @@ Face faceAt(time_t epoch) {
 }
 
 void tick() {
+#ifdef CYD_SIM
+    simTick();
+    return;
+#endif
     tm local{};
     bool second=live::next(network::state==network::Connected,local);
     static uint16_t lastIcon=0;
