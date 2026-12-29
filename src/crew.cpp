@@ -115,7 +115,7 @@ void ladder(const crew::Job &j,const crew::Pose &p) {
 void worker(const crew::Pose &p) {
     int x=p.x,y=p.feet;
     const bool lem=clockcfg::workerstyle==1;
-    if(x<-14 || x>334 || y<top || y-(lem?32:30)>=top+band) return;
+    if(x<-14 || x>334 || y<top || y-30>=top+band) return;
     const int b=p.direction;
     if(lem) {
         for(int s : {-1,1}) {
@@ -132,13 +132,9 @@ void worker(const crew::Pose &p) {
         box(x-3+b,y-24,6,5,skin);
         box(x+5*b-1,y-22,2,2,skin);
         box(x+2*b-1,y-23,1,2,ink);
-        box(x-6,y-28,11,4,hair);
-        box(x-2-4*b,y-27,4,7,hair);
-        box(x-4,y-30,3,2,hair);
-        box(x-1,y-31,3,3,hair);
-        box(x+2,y-30,2,2,hair);
-        box(x-1+4*b,y-26,4,2,hair);
-        box(x-1-6*b,y-26,2,3,hair);
+        box(x-6,y-30,11,6,hair);
+        box(x-1+4*b,y-30,3,2,dark);
+        box(x-2-4*b,y-27,4,8,hair);
     } else {
         for(int s : {-1,1}) {
             int f=y-(p.step*s>0?3:0);
