@@ -1,5 +1,8 @@
 #pragma once
 #include <time.h>
+#ifdef ARDUINO
+#include "ClockConfig.hpp"
+#endif
 
 namespace readout {
 struct Line {
@@ -7,7 +10,13 @@ struct Line {
     char date[11] = "--/--/----";
     void set(const tm &local) {
         strftime(clock,sizeof(clock),"%H:%M:%S",&local);
-        strftime(date,sizeof(date),"%d/%m/%Y",&local);
+        unsigned fmt=0;
+#ifdef ARDUINO
+        fmt=clockcfg::dateformat;
+#endif
+        if(fmt==2) strftime(date,sizeof(date),"%Y-%m-%d",&local);
+        else if(fmt==1) strftime(date,sizeof(date),"%m/%d/%Y",&local);
+        else strftime(date,sizeof(date),"%d/%m/%Y",&local);
     }
 };
 

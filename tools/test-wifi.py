@@ -3,7 +3,7 @@ import json
 import subprocess
 import tempfile
 from pathlib import Path
-from wifi_config import generate
+from wifi_config import generate, generate_clock, literal
 
 root = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as tmp:
@@ -30,3 +30,55 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             raise AssertionError("Invalid JSON configuration was accepted")
 print("Wi-Fi configuration, priority, timeout, failover, retry and offline checks passed.")
+
+with tempfile.TemporaryDirectory() as tmp:
+    clock = Path(tmp) / "clock.json"
+    clock_header = Path(tmp) / "ClockConfig.hpp"
+    check = Path(tmp) / "clock-check.cpp"
+    exe = Path(tmp) / "test"
+    check.write_text('''#include "ClockConfig.hpp"
+#include <cstring>
+int main() {
+#ifdef EXPECTED_TZ
+    if (!clockcfg::timezone || std::strcmp(clockcfg::timezone, EXPECTED_TZ)) return 1;
+#else
+    if (clockcfg::timezone) return 1;
+#endif
+#ifdef EXPECTED_NTP
+    if (!clockcfg::ntp || std::strcmp(clockcfg::ntp, EXPECTED_NTP)) return 1;
+#else
+    if (clockcfg::ntp) return 1;
+#endif
+#ifdef EXPECTED_FMT
+    if (clockcfg::dateformat != EXPECTED_FMT) return 1;
+#else
+    if (clockcfg::dateformat != 0) return 1;
+#endif
+    return 0;
+}
+''')
+    for data, defines in [(None, []), ({}, []),
+                          (dict(timezone="CET-1CEST,M3.5.0,M10.5.0/3"),
+                           ["-DEXPECTED_TZ=" + literal("CET-1CEST,M3.5.0,M10.5.0/3")]),
+                          (dict(ntp="ntp.example.org"), ["-DEXPECTED_NTP=" + literal("ntp.example.org")]),
+                          (dict(timezone="UTC0", ntp="192.168.1.1"),
+                           ["-DEXPECTED_TZ=" + literal("UTC0"), "-DEXPECTED_NTP=" + literal("192.168.1.1")]),
+                          (dict(dateformat="iso"), ["-DEXPECTED_FMT=2"]),
+                          (dict(dateformat="mdy"), ["-DEXPECTED_FMT=1"]),
+                          (dict(dateformat="dmy"), ["-DEXPECTED_FMT=0"])]:
+        if data is not None:
+            clock.write_text(json.dumps(data))
+        generate_clock(clock, clock_header)
+        subprocess.run(["g++", "-std=c++11", "-I", tmp, *defines, str(check), "-o", exe], check=True)
+        subprocess.run([exe], check=True)
+    for data in ['{', '[]', '{"zone":"x"}', '{"timezone":5}', '{"ntp":""}',
+                 '{"timezone":"' + "x"*81 + '"}', '{"ntp":"bad host/name"}', '{"ntp":null}',
+                 '{"dateformat":"yyyy"}', '{"dateformat":1}', '{"dateformat":null}']:
+        clock.write_text(data)
+        try:
+            generate_clock(clock, clock_header)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid clock configuration was accepted: " + data)
+print("Clock timezone and NTP configuration checks passed.")

@@ -2,6 +2,7 @@
 #include <atomic>
 #include <esp_sntp.h>
 #include "ClockFace.hpp"
+#include "ClockConfig.hpp"
 
 namespace live {
 constexpr uint32_t syncIntervalMs=10u*60u*1000u;
@@ -15,7 +16,9 @@ inline bool next(bool online, tm &local) {
     if (online && !wasOnline) {
         sntp_set_sync_interval(syncIntervalMs);
         sntp_set_time_sync_notification_cb([](timeval *) { received = true; });
-        configTzTime(scene::sydney, "au.pool.ntp.org", "pool.ntp.org", "time.google.com");
+        const char *zone = clockcfg::timezone ? clockcfg::timezone : scene::sydney;
+        const char *ntp = clockcfg::ntp ? clockcfg::ntp : "au.pool.ntp.org";
+        configTzTime(zone, ntp, "pool.ntp.org", "time.google.com");
         Serial.printf("Time requesting NTP, interval %u seconds\n",sntp_get_sync_interval()/1000u);
     }
     wasOnline = online;

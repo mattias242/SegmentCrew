@@ -142,6 +142,20 @@ Use visible 2.4 GHz networks with internet access. With a single entry the clock
 
 The upper-right Wi-Fi symbol pulses amber while scanning or joining, turns green after DHCP, flashes white for 1.2 seconds after a successful time update, and turns slate gray when offline or waiting to retry. Green indicates a local connection. The time and date remain dashed until the first successful NTP reply.
 
+## Time zone, NTP and date format
+
+The clock defaults to Sydney time (`AEST-10AEDT,M10.1.0/2,M4.1.0/3`), public NTP servers and `dd/mm/yyyy` dates. To change any of these, copy **clock.example.json** to **clock.local.json** in the project root and edit it. The file is git-ignored.
+
+```json
+{
+  "timezone": "CET-1CEST,M3.5.0,M10.5.0/3",
+  "ntp": "se.pool.ntp.org",
+  "dateformat": "iso"
+}
+```
+
+All keys are optional and independent. `timezone` is a [POSIX TZ string](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html): the example is Swedish time, CET (UTC+1) with CEST daylight saving from the last Sunday in March to the last Sunday in October. A fixed offset needs no rules, for example `"UTC0"` or `"CET-1"`. `ntp` is a hostname or IP address of your preferred NTP server, used before the built-in fallbacks — a router or NAS that serves NTP works too. `dateformat` is `dmy` (`dd/mm/yyyy`, the default), `mdy` (`mm/dd/yyyy`) or `iso` (`yyyy-mm-dd`). Invalid entries stop the build. Changing the file requires a new upload; settings apply when the clock next connects and synchronizes, and the serial log prints `Time local` followed by the configured local time and date.
+
 For host tests run `python3 tools/test-wifi.py`, `tools/test-deploy.sh` and `pio test -e native`. To check the periodic sync, monitor at 115200 baud and look for a second time synchronization message about ten minutes after the first.
 
 ## USB and first flash

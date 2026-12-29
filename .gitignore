@@ -8,4 +8,6 @@ private/
 
 /wifi.local.json*
 /.wifi.local.json*
+/clock.local.json*
+/.clock.local.json*
 tools/__pycache__/
