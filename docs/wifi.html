@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Configure Wi-Fi · SegmentCrew</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#eef5f1;font:16px/1.5 system-ui,sans-serif;--green:#86f0a7;--line:#38494c;color-scheme:dark}
+main{width:min(810px,92%);margin:auto;padding-bottom:70px}
+nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav{padding:22px 0;border-bottom:1px solid var(--line);margin-bottom:36px}nav b{font-size:21px;letter-spacing:-.8px}
+nav b:before{content:"";display:inline-block;width:10px;height:15px;background:var(--green);transform:skew(-12deg);margin-right:10px}
+a,small{color:var(--green)}small{font:bold 14px monospace}h1{font-size:clamp(36px,6vw,56px);letter-spacing:-.055em;line-height:1.05;margin:12px 0}
+p{color:#bfd0d1}b{color:white}fieldset{border:none;padding:0;margin:22px 0;min-width:0}
+.row{border:1px solid var(--line);padding:18px;border-radius:14px;background:#172124;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.wide{grid-column:1/-1}label{font-size:15px;min-width:0}input{accent-color:var(--green)}
+input:not([type=checkbox]){display:block;margin-top:6px;width:100%;background:#101719;border:1px solid #607276;border-radius:7px;color:white;font:inherit;padding:11px}
+button{background:none;color:var(--green);font:600 15px system-ui;border:1px solid #557866;padding:11px 15px;cursor:pointer;border-radius:9px}
+button:hover{border-color:var(--green)}button:disabled{opacity:.5;cursor:default}button.remove{padding:0;border:0;color:#ffcb95}
+#save{background:var(--green);color:#0e2217;padding:15px 22px;font-size:17px}
+:focus-visible{outline:3px solid white;outline-offset:3px}
+#status{color:#ffcd80;font-weight:600}#status.ok{color:var(--green)}
+#status:empty{margin:0}details{border-top:1px solid var(--line);padding:18px 0}summary{cursor:pointer}
+@media(max-width:580px){.row{grid-template-columns:1fr}.bar{gap:10px}button{font-size:14px;padding:10px}#save{width:100%}}
+</style>
+<main>
+<nav><b>SegmentCrew</b><a href="./">← Installer</a></nav>
+<small>USB SETUP &nbsp; / &nbsp; v0.6.2-beta or later</small>
+<h1>Configure Wi-Fi</h1>
+<p>Close the installer dialog and leave the clock connected by USB. Enter up to <b>eight 2.4 GHz networks</b> in priority order. You can add places you’re away from, too.</p>
+<p>Passwords go directly to the clock over USB. This page makes no network requests after loading and cannot read saved passwords. Use a trusted computer and board.</p>
+<noscript>Enable JavaScript to use USB setup.</noscript>
+<fieldset id="editor">
+<div id="rows"></div>
+<div class="bar"><button id="add">+ Add network</button><button id="import">Import wifi.local.json</button><input hidden type="file" id="file" accept=".json,application/json"></div>
+<p>Saving updates matching names and keeps other saved networks after this list. The clock will restart and try the networks in order. It cannot verify passwords for networks out of range.</p>
+<label><input id="replace" type="checkbox" autocomplete="off"> Replace the entire USB and Bluetooth list, removing unlisted networks</label>
+</fieldset>
+<button id="save" disabled>Save to clock →</button>
+<p role="status" aria-live="polite" id="status"></p>
+<p>When prompted, choose the same CYD serial port used for installation. If unsure, cancel. Opening the port may restart the clock.</p>
+<details><summary>Using an existing list or an older clock?</summary><p>Import a JSON array like <code>[{"ssid":"Example","password":"example-key"}]</code>. Import replaces the rows on this page only. Use an empty password for an open network. Keep the file private.</p><p>If your clock has v0.6.1-beta or earlier, <a href="./">install the update</a> once, leaving Erase device unchecked. After that, return here to change networks without reinstalling. <a href="https://github.com/pcupit/SegmentCrew#add-wi-fi-from-a-phone">Bluetooth setup</a> also works.</p></details>
+</main>
+<template id="entry">
+<div class="row">
+<div class="bar wide"><small></small><button class="remove">Remove</button></div>
+<label>Network name (SSID)<input type="text" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label>Password<input type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none"></label>
+<div class="bar wide"><label><input type="checkbox" class="open"> Open network</label><label><input type="checkbox" class="show"> Show password</label></div>
+</div>
+</template>
+<script src="wifi.js"></script>
+</html>

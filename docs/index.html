@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install SegmentCrew · ESP32 CYD</title>
+<meta name="description" content="Install the animated SegmentCrew clock on a 4 MB ESP32 Cheap Yellow Display over USB. No build tools required.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#eef5f1;font:16px/1.55 system-ui,sans-serif;--lime:#86f0a7;--muted:#bbcbcc}
+main{width:min(1080px,91%);margin:auto}nav,footer,figcaption{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav,footer{padding:22px 0}nav{border-bottom:1px solid #334143}nav b{font-size:21px;letter-spacing:-.8px}nav b:before{content:"";display:inline-block;width:10px;height:15px;background:var(--lime);transform:skew(-12deg);margin-right:10px;box-shadow:0 0 18px #56ff9155}
+a{color:var(--lime);text-underline-offset:4px}nav a,footer a{font-size:14px}header{display:grid;grid-template-columns:1fr .98fr;align-items:center;gap:6%;padding:54px 0}
+h1{font-size:clamp(42px,5.6vw,72px);line-height:1.02;letter-spacing:-.058em;margin:15px 0 22px}h1 span{color:var(--lime)}p,figcaption,footer{color:var(--muted)}p{margin:10px 0 16px}strong{color:white}
+small,figcaption,.step{font: bold 13px/1.55 monospace;letter-spacing:.04em}small,.step{color:var(--lime)}
+figure{margin:0;min-width:0}video{display:block;width:100%;aspect-ratio:4/3;border:8px solid #242f32;border-radius:19px;box-shadow:0 16px 44px #0006;background:#151c23}figcaption{padding:15px 2px;font-weight:400}
+.warning{border-left:3px solid #ffbe63;padding-left:14px;font-size:15px}.warning strong{color:#ffd497}
+button{background:var(--lime);border:0;color:#0e2217;padding:16px 24px;font:700 17px system-ui;border-radius:9px;cursor:pointer}button:hover{background:#b1ffc8}button:focus-visible{outline:3px solid white;outline-offset:4px}
+esp-web-install-button:not(:defined){display:none}esp-web-install-button:defined+#fallback{display:none}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;padding:32px 0 20px;border-top:1px solid #334143}
+h2{font-size:21px;margin:6px 0 10px;letter-spacing:-.03em}article p,details,footer{font-size:15px}summary{cursor:pointer;font-weight:bold}details{padding:16px 0;border-top:1px solid #334143}footer{border-top:1px solid #334143;padding-bottom:36px}
+@media(max-width:760px){header,section{grid-template-columns:1fr;gap:24px;padding:32px 0}figure{max-width:470px}nav{padding:16px 0}nav b{font-size:18px}}
+.configure{display:inline-block;padding:13px 16px;border:1px solid #86f0a7;border-radius:9px;margin:10px 0;font-weight:650;text-decoration:none}
+.configure:hover{background:#203b34}#next{border-left:3px solid var(--lime);padding-left:14px}
+</style>
+<main>
+<nav><b>SegmentCrew</b><a href="https://github.com/pcupit/SegmentCrew">View on GitHub ↗</a></nav>
+<header><div>
+<small>ESP32 · CYD &nbsp; / &nbsp; v0.6.2-beta</small>
+<h1>Put the crew<br><span>to work.</span></h1>
+<p>Every minute, tiny workers climb ladders and rebuild your clock. Install it directly over USB using desktop Chrome or Edge. No build tools needed.</p>
+<p><strong>For the 4 MB ESP32-2432S028 / HW-458</strong> with a 2.8-inch ILI9341 display and dual USB ports. The installer checks the chip family but cannot identify the screen.</p>
+<p class="warning"><strong>Installation replaces the current firmware.</strong> <a href="https://github.com/pcupit/SegmentCrew#usb-and-first-flash">Back it up first</a> if you want to keep it. Leave <b>Erase device</b> unchecked to retain existing SegmentCrew Wi-Fi profiles.</p>
+<esp-web-install-button manifest="./manifest.json?v=062">
+<button type="button" slot="activate">Install SegmentCrew →</button>
+<p slot="unsupported">Open this page in desktop Chrome or Edge with serial access enabled.</p>
+<p slot="not-allowed">Use the <a href="https://pcupit.github.io/SegmentCrew/">HTTPS installer</a> to access USB.</p>
+</esp-web-install-button>
+<a class="configure" href="wifi.html">Configure Wi-Fi →</a>
+<p id="next" hidden role="status">Finished installing? Keep the USB cable connected and <a href="wifi.html">add your Wi-Fi networks</a>. You can also set them up later.</p>
+<p id="fallback">The installer needs JavaScript and access to cdn.jsdelivr.net. If it does not load, <a href="https://github.com/pcupit/SegmentCrew#linux-build">see manual installation</a>.</p>
+</div>
+<figure><video muted loop playsinline controls preload="auto" aria-label="Animated clock preview from 20:59 to 21:00" src="demo.mp4"></video>
+<figcaption><span>20:59 → 21:00</span><span>24 s · software preview</span></figcaption></figure></header>
+<section aria-label="Setup instructions">
+<article><span class="step">01 / USB</span><h2>Connect your display</h2><p>Plug in only the target CYD with a USB data cable. Close serial monitors. Click <strong>Install SegmentCrew</strong> and choose the correct USB serial port, usually CH340. Cancel if you’re unsure.</p></article>
+<article><span class="step">02 / FLASH</span><h2>Install the clock</h2><p>Select Install in the dialog, skip erasing and confirm. Keep the board connected until installation finishes. Close the dialog and tap RESET if needed. The clock shows its startup screen for ten seconds.</p></article>
+<article><span class="step">03 / WI-FI</span><h2>Add your networks</h2><p>Close the install dialog. Click <a href="wifi.html">Configure Wi-Fi</a> to enter up to eight networks or import wifi.local.json. Save over USB and choose the same port again. You can also use <a href="https://github.com/pcupit/SegmentCrew#add-wi-fi-from-a-phone">Bluetooth on your phone</a>.</p></article>
+</section>
+<details><summary>What if the clock shows 00:00 or the wrong time?</summary><p>The public firmware contains no Wi-Fi credentials. A cold start needs an NTP reply. The clock uses your public IP to ask ipwho.is for a time zone and falls back to Sydney. VPNs can affect the result. A manual override requires a custom build. <a href="https://github.com/pcupit/SegmentCrew#automatic-time-zone-detection">Read about automatic detection</a>.</p></details>
+<details><summary>What if my board won’t connect?</summary><p>Check the cable, USB serial driver and port permissions. If the installer stalls while connecting, hold BOOT, tap RESET and release BOOT once the connection starts. A blank white panel may indicate an incompatible display. <a href="https://github.com/pcupit/SegmentCrew#usb-and-first-flash">USB troubleshooting</a></p></details>
+<footer><a href="https://github.com/pcupit/SegmentCrew/tree/f0eb40a04daba88a5db16985d406afe4e332035f">Firmware source</a><a href="SHA256SUMS.txt">Checksums</a><a href="NOTICES.txt">Licences &amp; notices</a><a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a></footer>
+</main>
+<script>
+new MutationObserver(changes=>{
+  for(const change of changes) for(const node of change.removedNodes){
+    if(node.localName==='ewt-install-dialog'){
+      const next=document.getElementById('next');
+      next.hidden=false;
+      next.scrollIntoView({block:'nearest'});
+    }
+  }
+}).observe(document.body,{childList:true});
+</script>
+<script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.querySelector('video').play().catch(()=>{});</script>
+<script type="module" crossorigin="anonymous" integrity="sha384-dJtpioB8K6UOxkehuzawNzjwLqw86zfDAmOtfyjUBzX2XqmuAL6lzGb3m/gxPB1u" src="https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/install-button.js"></script>
+</html>

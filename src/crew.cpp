@@ -8,6 +8,7 @@
 #include "LiveTime.hpp"
 #include "Readout.hpp"
 #include "PhoneSetup.hpp"
+#include "UsbWifi.hpp"
 
 namespace {
 using scene::Point;
@@ -284,8 +285,76 @@ void simTick() {
 
 Face faceAt(time_t epoch) {
     tm local{};
-    localtime_r(&epoch,&local);
+    autozone::localTime(epoch,local);
     return scene::format(local.tm_hour,local.tm_min);
+}
+
+// Keep the network and the BOOT button responsive throughout startup.
+constexpr char version[]="v0.6.2-beta";
+constexpr uint32_t splashMs=10000;
+uint32_t started;
+bool starting=true;
+
+void startup() {
+    started=millis();
+    lcd.setTextDatum(MC_DATUM);
+    lcd.setTextColor(TFT_WHITE,dark);
+    lcd.setTextSize(3);
+    lcd.drawString("SEGMENT CREW",160,30);
+    lcd.setTextSize(2);
+    lcd.setTextColor(green,dark);
+    lcd.drawString(version,160,60);
+    lcd.drawFastHLine(22,81,276,steel);
+    lcd.setTextDatum(TL_DATUM);
+}
+
+bool splash() {
+    if(!starting) return false;
+    uint32_t elapsed=millis()-started;
+    if(elapsed>=splashMs) {
+        starting=false;
+        Serial.printf("Splash %s finished after %u ms, zone source %s\n",version,elapsed,
+                      clockcfg::timezone ? "JSON" : autozone::active ? "Wi-Fi" : "Sydney fallback");
+        lcd.fillScreen(dark);
+        paint(scene::format(0,0),true,-crew::lead-1);
+        header(readout::Line{});
+        return false;
+    }
+    const bool online=network::state==network::Connected;
+    const bool sync=live::synced.load();
+    const bool manual=clockcfg::timezone!=nullptr;
+    const bool detected=autozone::active!=nullptr;
+    const bool pending=online && !autozone::lookup.complete;
+    const char *source=manual ? "Time zone from JSON" :
+                       detected ? "Time zone from Wi-Fi" :
+                       pending ? "Checking Wi-Fi zone" : "Time zone fallback";
+    const char *zone=manual ? clockcfg::timezone : detected ? autozone::active->name :
+                     pending ? "Sydney until confirmed" : "Australia/Sydney";
+    const char *wifi=online ? "Wi-Fi connected" : network::state==network::Offline ?
+                     "Wi-Fi offline" : "Wi-Fi connecting";
+    const char *time=sync ? "Time synchronized" : "Waiting for time";
+    static const char *last[4]={};
+    const char *rows[]={wifi,time,source,zone};
+    const int y[]={101,128,165,190};
+    const uint16_t colors[]={uint16_t(online?green:yellow),uint16_t(sync?green:yellow),
+                            uint16_t(manual||detected?green:yellow),TFT_WHITE};
+    lcd.setTextDatum(MC_DATUM);
+    for(int i=0;i<4;++i) {
+        if(last[i]==rows[i]) continue;
+        last[i]=rows[i];
+        lcd.fillRect(0,y[i]-10,320,20,dark);
+        lcd.setTextColor(colors[i],dark);
+        lcd.setTextSize(strlen(rows[i])>26 ? 1 : 2);
+        char text[52];
+        snprintf(text,sizeof(text),"%.51s",rows[i]);
+        lcd.drawString(text,160,y[i]);
+    }
+    lcd.setTextDatum(TL_DATUM);
+    static int previous=0;
+    int width=elapsed*276/splashMs;
+    if(width>previous) lcd.fillRect(22+previous,218,width-previous,3,green);
+    previous=width;
+    return true;
 }
 
 void tick() {
@@ -295,6 +364,7 @@ void tick() {
 #endif
     tm local{};
     bool second=live::next(network::state==network::Connected,local);
+    if(splash()) return;
     static uint16_t lastIcon=0;
     uint16_t color=iconColor();
     if(color!=lastIcon) {
@@ -309,11 +379,16 @@ void tick() {
     time_t minute=tv.tv_sec-tv.tv_sec%60;
     int phase=int(tv.tv_sec%60)*1000+tv.tv_usec/1000;
     bool dots=tv.tv_sec%2==0;
+    static time_t prepared=0;
+    if(autozone::changed) {
+        prepared=deadline=0;
+        shown=-1;
+    }
     bool changed=minute!=shown;
     if(second || changed) {
         shown=minute;
         tm here{};
-        localtime_r(&tv.tv_sec,&here);
+        autozone::localTime(tv.tv_sec,here);
         readout::Line line;
         line.set(here);
         header(line);
@@ -322,7 +397,6 @@ void tick() {
     // Schedule by epoch minute, including DST jumps. Discard obsolete work
     // immediately if a time correction moves outside this job's window.
     constexpr int normalStart=60000-crew::boundary;
-    static time_t prepared=0;
     if(buffered && phase>=normalStart-crew::lead && prepared!=minute+60) {
         prepared=minute+60;
         plan.make(faceAt(minute),faceAt(prepared),esp_random());
@@ -372,9 +446,8 @@ void setup() {
     pinMode(CREW_SETUP_BUTTON,INPUT_PULLUP);
     esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
     buffered=strip.createSprite(320,band)!=nullptr;
-    paint(scene::format(0,0),true,-crew::lead-1);
-    header(readout::Line{});
-    Serial.printf("Segment Crew BLE-capable ILI9341 strip=%s\n",buffered?"ready":"fallback");
+    startup();
+    Serial.printf("Segment Crew BLE-capable " PANEL_NAME " strip=%s\n",buffered?"ready":"fallback");
     reportHeap();
     network::start(&phone::profiles);
 }
@@ -386,6 +459,7 @@ void loop() {
         return;
     }
     phone::button();
+    usbwifi::tick();
     network::tick(millis());
     tick();
     delay(3);

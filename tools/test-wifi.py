@@ -78,7 +78,9 @@ int main() {
         generate_clock(clock, clock_header)
         subprocess.run(["g++", "-std=c++11", "-I", tmp, *defines, str(check), "-o", exe], check=True)
         subprocess.run([exe], check=True)
-    for data in ['{', '[]', '{"zone":"x"}', '{"timezone":5}', '{"ntp":""}',
+    for data in ['{"auto_timezone":true}', '{"timezone":"not a zone"}',
+                 '{"timezone":"UTC25"}', '{"timezone":"EST5EDT,M13.4.0,M11.1.0"}',
+                 '{"timezone":"CET-1CEST,M3.5.9,M10.5.0/3"}', '{', '[]', '{"zone":"x"}', '{"timezone":5}', '{"ntp":""}',
                  '{"timezone":"' + "x"*81 + '"}', '{"ntp":"bad host/name"}', '{"ntp":null}',
                  '{"dateformat":"yyyy"}', '{"dateformat":1}', '{"dateformat":null}',
                  '{"workerstyle":"alien"}', '{"workerstyle":null}']:

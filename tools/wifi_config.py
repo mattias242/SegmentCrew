@@ -1,6 +1,7 @@
 """Generate a private firmware header without exposing credentials in compiler flags."""
 import json
 import os
+import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -39,6 +40,14 @@ def load_networks(path):
     return items
 
 
+# The supported POSIX subset uses explicit DST rules, avoiding libc defaults.
+_name = r"[A-Za-z]{3,10}"
+_hms = r"(?:[01]?[0-9]|2[0-3])(?::[0-5][0-9](?::[0-5][0-9])?)?"
+_offset = rf"[+-]?{_hms}"
+_rule = rf"M(?:[1-9]|1[0-2])\.[1-5]\.[0-6](?:/{_hms})?"
+_posix = re.compile(rf"{_name}{_offset}(?:{_name}(?:{_offset})?,{_rule},{_rule})?")
+
+
 def load_clock(path):
     if not path.exists():
         return {}
@@ -62,8 +71,8 @@ def load_clock(path):
         raw = value.encode()
         if not 1 <= len(raw) <= 253 or not all(32 <= b < 127 for b in raw):
             raise ValueError(f"Expected a 1–253 byte printable ASCII {field}")
-        if field == "timezone" and len(raw) > 80:
-            raise ValueError("Expected a 1–80 byte POSIX timezone")
+        if field == "timezone" and (len(raw) > 80 or not _posix.fullmatch(value)):
+            raise ValueError("Expected a POSIX timezone like UTC0 or EST5EDT,M3.2.0,M11.1.0 (80 bytes maximum)")
         if field == "ntp" and not all(c in b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-" for c in raw):
             raise ValueError("Expected an NTP hostname or IP address")
     return data
@@ -103,7 +112,7 @@ def generate_clock(source, target):
     # 0 = dd/mm/yyyy, 1 = mm/dd/yyyy, 2 = yyyy-mm-dd (ISO).
     fmt = {"dmy": 0, "mdy": 1, "iso": 2}[data.get("dateformat", "dmy")]
     rows.append(f"constexpr unsigned dateformat = {fmt};")
-    # 0 = helmet-and-vest crew, 1 = Lemmings-style green hair and blue tunic.
+    # 0 = helmet-and-vest crew, 1 = Lemmings-style green hair and dungarees.
     style = {"crew": 0, "lemmings": 1}[data.get("workerstyle", "crew")]
     rows.append(f"constexpr unsigned workerstyle = {style};")
     rows.append("}")
