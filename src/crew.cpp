@@ -133,11 +133,23 @@ void worker(const crew::Pose &p) {
     box(x-5,y-24,10,7,ink);
     box(x-4+p.direction,y-23,8,5,skin);
     box(x+2*p.direction-1,y-23,2,3,ink);
-    // Yellow helmet and brim for the crew, a green mop for the Lemmings.
-    box(x-5,y-27,10,4,lem?hair:yellow);
-    box(x-3,y-29,6,3,lem?hair:yellow);
-    if(!lem) box(x-1,y-28,2,3,0xfff4);
-    box(x-6+p.direction,y-25,12,2,lem?hair:orange);
+    if(lem) {
+        // Bushy Lemmings mop: crown, uneven tufts and hair down the back.
+        int b=p.direction;
+        box(x-5,y-28,10,4,hair);
+        box(x-3,y-30,3,2,hair);
+        box(x+1,y-29,3,2,hair);
+        box(x-2-3*b,y-31,2,3,hair);
+        box(x-2-4*b,y-25,4,6,hair);
+        box(x-1-4*b,y-22,3,3,hair);
+        box(x-1+4*b,y-26,3,2,hair);
+        box(x+5*b-1,y-21,2,2,skin);
+    } else {
+        box(x-5,y-27,10,4,yellow);
+        box(x-3,y-29,6,3,yellow);
+        box(x-1,y-28,2,3,0xfff4);
+        box(x-6+p.direction,y-25,12,2,orange);
+    }
     for(int s : {-1,1}) {
         int hand=(p.carrying&&!p.onCart)?y-17:(y<p.ground?y-16+s*p.step*4:y-12+s*p.step);
         int end=x+7*s;
