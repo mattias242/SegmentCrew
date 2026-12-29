@@ -12,7 +12,7 @@ A crew of tiny workers climbs ladders, passes glowing bars between them and rebu
 
 ## Getting started
 
-1. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). Back up the board before replacing its firmware.
+1. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). On macOS, use [macOS build and USB upload](#macos-build-and-usb-upload) instead of the Linux commands. Back up the board before replacing its firmware.
 2. Use [phone setup](#add-wi-fi-from-a-phone) or the optional private JSON file. A 2.4 GHz network with NTP access is required for initial time sync.
 3. For later uploads, pair the board with deploy.sh as described below.
 
@@ -76,6 +76,54 @@ pio run -e cyd2usb_st7789
 ```
 
 Repeat activation and export in new shells. On Debian without ensurepip, install the distribution's python3-venv package or create the venv with --without-pip and run the PyPA get-pip.py bootstrap using .venv/bin/python. PlatformIO downloads the pinned dependencies on first use. For a clean rebuild run `pio run -t clean && pio run`. For a cold, offline-credentials build, copy only platformio.ini, crew_partitions.csv, src/, test/, include/*.hpp, include/Panel.h and tools/wifi_config.py into a fresh directory preserving paths. Repeat setup there with a fresh core directory and internet access.
+
+## macOS build and USB upload
+
+`deploy.sh` is Linux-specific (`/dev/ttyUSB*`, GNU stat, setfacl). On macOS, create the same Python environment but run PlatformIO directly. Everything else in this document (Wi-Fi list, phone setup, first-flash identification) applies unchanged.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install platformio==6.2.0
+export PLATFORMIO_CORE_DIR="$PWD/.pio-core"
+.venv/bin/pio run
+```
+
+Connect one CYD with a USB data cable. Find the CH340 port (VID:PID 1a86:7523), which appears as `/dev/cu.usbserial-*`:
+
+```sh
+.venv/bin/python -c "from serial.tools.list_ports import comports; print([p.device for p in comports() if (p.vid, p.pid) == (0x1a86, 0x7523)])"
+```
+
+Close serial monitors, then upload the default firmware:
+
+```sh
+PORT=/dev/cu.usbserial-120   # the observed port on your Mac
+.venv/bin/pio run -t upload --upload-port "$PORT"
+```
+
+Use `upload_speed = 115200` in platformio.ini on macOS. Apple's CH340 driver drops received bytes during long transfers, which makes high-speed uploads fragile; 115200 is reliable and takes about 100 seconds for the crew image. If an upload is interrupted and the display goes dark, the board is in download mode or half-flashed — run the same upload again to completion. No erase is needed.
+
+Check the boot log with `pio device monitor --port "$PORT" --baud 115200` (tap RESET for a fresh boot). Look for `Segment Crew ... strip=ready`, a DHCP address and `Time synchronized via NTP`. A Wi-Fi failure with `reason=15` means the network password was rejected.
+
+### Backups and flash reads on macOS
+
+Reading flash is where the driver bug bites. `read_flash` with the stub corrupts data at any baud rate, and the ROM fallback (`--no-stub`) refuses reads at or above `0x200000` on some boards (error 0x109) even on 4 MB parts. Both problems are avoided by using the stub with 256-byte blocks, at the cost of speed (about 10 minutes for 4 MB, MD5-checked by esptool):
+
+```sh
+mkdir -p private && umask 077
+.venv/bin/python - <<'PY'
+import sys
+sys.path.insert(0, '.pio-core/packages/tool-esptoolpy')
+from esptool.loader import ESPLoader
+ESPLoader.FLASH_SECTOR_SIZE = 256
+import esptool
+sys.argv = ['esptool.py', '--port', '/dev/cu.usbserial-120', '--baud', '115200',
+            'read_flash', '0', '0x400000', 'private/backup.bin']
+esptool.main()
+PY
+```
+
+Keep the backup private and restore it only to the original board after confirming identity, as described in [USB and first flash](#usb-and-first-flash).
 
 ## Milestone 5 Wi-Fi list
 
